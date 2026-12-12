@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d16">
+  <meta name="description" content="在 Hachile Graph 探索校园、技术、竞赛、游戏和兴趣社群。按话题查找社群，或匿名标记你加入的群，发现社群之间的联系。">
+  <title>社群关系图谱 | Hachile Graph</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="Hachile Graph 首页"><img src="./mark.svg" alt="" width="36" height="36"><span>Hachile <b>Graph</b></span></a>
+    <nav aria-label="浏览方式">
+      <button data-view="graph" aria-pressed="true"><i data-icon="network"></i>关系图谱</button>
+      <button data-view="list" aria-pressed="false"><i data-icon="list"></i>社群列表</button>
+    </nav>
+    <div class="actions">
+      <button id="help" title="使用指南" aria-label="使用指南"><i data-icon="help"></i><span>使用指南</span></button>
+      <button id="participate" class="primary"><i data-icon="plus"></i><span>加入图谱</span></button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="搜索与筛选">
+      <div class="search-area">
+        <form role="search" class="search" id="find">
+          <i data-icon="search"></i>
+          <input type="search" id="query" aria-label="搜索社群、话题或群号" placeholder="搜索社群、话题或群号" autocomplete="off" maxlength="70" aria-controls="results">
+          <kbd>/</kbd>
+        </form>
+        <div id="results" class="popup" hidden></div>
+        <button id="filters-toggle" class="icon-btn" aria-label="筛选与显示设置" aria-expanded="false" aria-controls="filters"><i data-icon="adjust"></i></button>
+      </div>
+      <div id="filters">
+        <section class="filter-block">
+          <h2>社群分类</h2>
+          <div id="categories"></div>
+        </section>
+        <section class="filter-block" id="settings">
+          <h2>图谱显示</h2>
+          <label><i data-icon="type"></i>社群名称<input id="labels" type="checkbox" role="switch" checked></label>
+          <label><i data-icon="link"></i>相同话题<input id="topics" type="checkbox" role="switch" checked></label>
+          <label><i data-icon="users"></i>共同参与<input id="overlap" type="checkbox" role="switch" checked></label>
+        </section>
+        <a class="archive" href="https://groups.hachile.org/" target="_blank" rel="noopener"><i data-icon="archive"></i>社群档案<i data-icon="external"></i></a>
+      </div>
+    </aside>
+    <main id="graph">
+      <div id="plot">
+        <canvas id="map" tabindex="0" role="img" aria-label="互动社群关系图。可用方向键平移、加减键缩放。使用社群列表按键盘浏览所有社群。"></canvas>
+        <div id="tip" hidden></div>
+      </div>
+      <div class="overview">
+        <div>
+          <h1 id="heading">社群关系图谱</h1>
+          <div id="stats" aria-live="polite"></div>
+        </div>
+        <button id="random" class="soft" title="随机探索一个社群"><i data-icon="shuffle"></i>随机探索</button>
+      </div>
+      <div id="list" hidden></div>
+      <div id="map-tools">
+        <div class="toolbox" aria-label="视图控制">
+          <button id="smaller" aria-label="缩小" title="缩小"><i data-icon="minus"></i></button>
+          <button id="scale" aria-label="重置视图" title="重置视图">100%</button>
+          <button id="bigger" aria-label="放大" title="放大"><i data-icon="plus"></i></button>
+          <span></span>
+          <button id="fit" aria-label="图谱居中" title="图谱居中"><i data-icon="focus"></i></button>
+          <button id="full" aria-label="全屏" title="全屏"><i data-icon="expand"></i></button>
+        </div>
+        <div class="legend"><span>分类归属</span><span id="topic-key">相同话题</span><span id="pair-key">共同参与</span></div>
+      </div>
+      <div class="load-state" id="load-state">正在载入社群目录…</div>
+      <aside id="detail" hidden aria-label="社群详情" tabindex="-1"></aside>
+    </main>
+  </div>
+  <dialog id="guide" aria-labelledby="help-title">
+    <div class="dialog-title"><h2 id="help-title">如何阅读图谱</h2><button class="icon-btn" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+    <div class="guide-body">
+      <h3><i data-icon="network"></i>探索社群</h3>
+      <p>大圆代表分类，小圆代表社群。点击分类可单独浏览，点击社群可复制公开群号、查看共同话题。切到社群列表可按名称逐个查看。</p>
+      <p>拖动空白处平移，滚轮或双指缩放。点击缩放百分比恢复初始视图。按 / 搜索，按 Esc 关闭面板。</p>
+      <h3><i data-icon="link"></i>三种连线</h3>
+      <p>彩色实线连接社群与分类，细虚线连接话题相同的社群。分类和话题根据公开资料整理。亮色粗线表示共同参与，点击社群可查看达到展示门槛的共同提交数。</p>
+      <h3><i data-icon="users"></i>自愿参与</h3>
+      <p>勾选你实际加入的社群。两个群被至少 3 份不同浏览器凭据同时勾选后，图上才会显示共同参与连线。每份记录由浏览器凭据区分，统计仅反映自愿提交情况。</p>
+      <p id="api-info"></p>
+      <a href="https://groups.hachile.org/" target="_blank" rel="noopener">查看公开社群档案 <i data-icon="external"></i></a>
+    </div>
+  </dialog>
+  <dialog id="join" aria-labelledby="join-title">
+    <div class="dialog-title"><h2 id="join-title">加入图谱</h2><button class="icon-btn" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+    <form id="join-form">
+      <p>选择你已加入的 2 至 10 个社群。至少 3 份不同凭据同时勾选一对社群后，才会公开这对社群的共同提交数。</p>
+      <div class="search"><i data-icon="search"></i><input type="search" id="join-query" placeholder="查找你加入的社群" aria-label="查找你加入的社群" autocomplete="off"></div>
+      <div id="picks"></div>
+      <div id="choices"></div>
+      <label class="consent"><input id="consent" type="checkbox" required><span>我自愿提交所选社群，同意服务器保存我的选择和随机凭据的哈希，用于汇总统计。可在本浏览器修改或撤回，清除本地数据后将失去凭据。</span></label>
+      <p role="alert" id="form-error" hidden></p>
+      <div class="form-actions">
+        <button id="withdraw" type="button" hidden>撤回记录</button>
+        <span id="picked-count" aria-live="polite"></span>
+        <button id="submit" type="submit" class="primary">匿名提交</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <div class="dialog-title"><h2 id="confirm-title">撤回我的参与记录？</h2></div>
+    <p>撤回后，服务器会删除这份记录，并重新统计社群间的共同参与情况。</p>
+    <div class="form-actions"><button class="soft" data-close>取消</button><button id="delete" class="primary">确认撤回</button></div>
+  </dialog>
+  <div class="toast" hidden role="status"></div>
+  <noscript>互动图谱需要启用 JavaScript。<a href="https://groups.hachile.org/">浏览社群档案</a></noscript>
+  <script defer src="https://site.hachile.org/guide/embed-v1.js" integrity="sha384-Jwi9i9OC1APZ2h+zSwaFtfD6y4o9ZO8B/gTj1KJpLCWQmmEM4Kt9HVjHb44LIB/c" crossorigin="anonymous" referrerpolicy="origin"></script>
+</body>
+</html>

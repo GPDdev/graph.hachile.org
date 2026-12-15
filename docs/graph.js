@@ -58,6 +58,7 @@ function arrange(groups, filter, width, height) {
     nodes.push(root);
     if (!filter) lines.push({ a: 'main', b: key });
     const batch = groups.filter(g => g.topic === key);
+    if (key === 'pony' && !filter) root.name += batch.length ? ' −' : ' ＋';
     const size = Math.min(1, .65 + batch.length / 70);
     const spreadX = filter ? w * .395 : w * (tall ? .206 : .165) * size;
     const spreadY = filter ? h * .418 : h * (tall ? .19 : .23) * size;

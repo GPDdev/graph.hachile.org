@@ -54,6 +54,13 @@ kbd { border-radius: 4px; border: 1px solid #ffffff1a; font: 12px/18px monospace
 .filter-block h2 { font-size: 12px; font-weight: 550; color: #878da6; margin: 0 0 12px 12px; letter-spacing: .07em; }
 .filter-block + .filter-block { border-top: 1px solid var(--line); padding-top: 22px; }
 #categories { display: grid; gap: 3px; }
+.fold-row { display: grid; grid-template-columns: minmax(0,1fr) 40px; align-items: center; }
+#categories #pony-control button { justify-content: center; padding: 0; color: #c3b5ff; }
+#pony-control span { display: none; }
+#list > [data-fold], #choices summary { display: flex; align-items: center; gap: 8px; padding: 11px 12px; margin-bottom: 10px; color: #d5caff; background: #8b73ff19; border-radius: 9px; font-size: 14px; cursor: pointer; }
+#choices summary { display: list-item; }
+[data-fold] svg { width: 18px; height: 18px; }
+#list > [data-fold]:hover, #choices summary:hover { background: #8b73ff30; }
 #categories button, #settings label, .archive { display: flex; justify-content: flex-start; align-items: center; width: 100%; gap: 13px; font-size: 14px; padding: 0 13px; min-height: clamp(38px, 5.25vh, 48px); color: #ced2e3; }
 #categories button:hover, .choice:hover, #results button:hover, #related button:hover, .icon-btn:hover, .toolbox button:hover { background: #ffffff0c; }
 #categories button[aria-pressed=true] { background: #8b73ff23; color: #c3b5ff; font-weight: 600; }

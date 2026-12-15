@@ -13,6 +13,7 @@ const join = $('#join');
 const query = $('#query');
 const results = $('#results');
 let groups = [], tags = [], pairs = [];
+let ponyExpanded = false;
 let filter = '', view = 'graph', selected = null;
 let toastTimer;
 let lastRequest = 0;
@@ -45,8 +46,21 @@ function closeDetail() {
   map.select('');
   map.fit();
 }
+function displayed(g) {
+  return ponyExpanded || g.topic !== 'pony';
+}
 function visibleGroups() {
-  return filter ? groups.filter(g => g.topic === filter) : groups;
+  return groups.filter(g => displayed(g) && (!filter || g.topic === filter));
+}
+function foldButton(count) {
+  const action = ponyExpanded ? '收起' : '展开';
+  return `<button type="button" data-fold aria-expanded="${ponyExpanded}" aria-label="${action}小马同好（${count} 个社群）">
+    ${icon(ponyExpanded ? 'minus' : 'plus')}<span>${action}小马同好（${count}）</span></button>`;
+}
+function togglePony() {
+  ponyExpanded = !ponyExpanded;
+  if (filter === 'pony' || ponyExpanded) filter = '';
+  drawView();
 }
 function updateEdges() {
   const subset = visibleGroups();
@@ -71,10 +85,13 @@ function drawView() {
   $('#plot').hidden = $('#map-tools').hidden = $('#settings').hidden = listView;
   $('#list').hidden = !listView;
   const subset = visibleGroups();
+  const ponyCount = groups.filter(g => g.topic === 'pony').length;
+  $('#pony-control').innerHTML = foldButton(ponyCount);
+  $('[data-category=""] small').textContent = groups.filter(displayed).length;
   map.setData(subset,filter);
   updateEdges();
   if (listView) {
-    $('#list').innerHTML = `<div class="cards">${subset.map(g => `
+    $('#list').innerHTML = (filter && filter !== 'pony' ? '' : foldButton(ponyCount)) + `<div class="cards">${subset.map(g => `
       <button class="card" data-group="${g.id}" style="--tint:${topics[g.topic].color}">
         <small>${dot(g)}${topics[g.topic].name}</small>
         <h3>${g.name}</h3><span>QQ群 ${g.qq}${icon('right')}</span>
@@ -83,22 +100,24 @@ function drawView() {
   }
 }
 function selectCategory(topic) {
+  if (topic === 'pony') ponyExpanded = true;
   filter = topic;
   drawView();
 }
 function activate(node) {
   if (!node) return closeDetail();
+  if (!filter && node.id === 'pony') return togglePony();
   if (node.symbol) return selectCategory(node.main || filter === node.id ? '' : node.id);
   openGroup(node.id);
 }
 function openGroup(id) {
-  const group = groups.find(g => g.id === id);
+  const group = groups.find(g => g.id === id && displayed(g));
   if (!group) return;
   if (filter && filter !== group.topic) selectCategory('');
   selected = group;
   closeSearch();
   const topic = topics[group.topic];
-  const others = groups.filter(g => g.id !== id).map(g => {
+  const others = groups.filter(g => g.id !== id && displayed(g)).map(g => {
     const edge = pairs.find(e => (e.a === id && e.b === g.id) || (e.b === id && e.a === g.id));
     return { ...g, count:edge?.count || 0, shared:group.tags.filter(t => g.tags.includes(t)) };
   }).filter(g => g.count || g.shared.length).sort((a,b) => b.count-a.count || b.shared.length-a.shared.length);
@@ -133,7 +152,9 @@ function search() {
   results.hidden = !term;
   if (!term) return;
   const found = groups.filter(g => match(g,term));
-  results.innerHTML = found.map(g => `<button data-group="${g.id}">${dot(g)}${g.name}</button>`).join('') ||
+  const folded = found.filter(g => !displayed(g)).length;
+  results.innerHTML = found.filter(displayed).map(g => `<button data-group="${g.id}">${dot(g)}${g.name}</button>`).join('') +
+    (folded ? foldButton(folded) : '') ||
     '<p>没有找到社群，试试其他名称或话题。</p>';
 }
 
@@ -155,6 +176,21 @@ $('#filters-toggle').onclick = () => {
   filters(!$('#filters').classList.contains('open'));
 };
 document.addEventListener('click', e => {
+  const fold = e.target.closest('[data-fold]');
+  if (fold) {
+    const fromSearch = results.contains(fold);
+    const term = query.value;
+    const container = fold.parentElement;
+    togglePony();
+    if (fromSearch) {
+      query.value = term;
+      query.focus();
+      search();
+    } else {
+      container.querySelector('[data-fold]')?.focus({ preventScroll:true });
+    }
+    return;
+  }
   if (!e.target.closest('.sidebar')) { filters(false); closeSearch(); }
   const button = e.target.closest('button');
   if (!button) return;
@@ -249,8 +285,13 @@ function showPicks() {
 }
 function showChoices() {
   const term = $('#join-query').value;
-  $('#choices').innerHTML = groups.filter(g => match(g,term)).map(g =>
-    `<label class="choice"><input type="checkbox" value="${g.id}">${dot(g)}${g.name}</label>`).join('') || '<p>未找到匹配的社群。</p>';
+  const expanded = $('#choices details')?.open ?? ponyExpanded;
+  const found = groups.filter(g => match(g,term));
+  const pony = found.filter(g => g.topic === 'pony');
+  const choice = g => `<label class="choice"><input type="checkbox" value="${g.id}">${dot(g)}${g.name}</label>`;
+  $('#choices').innerHTML = found.filter(g => g.topic !== 'pony').map(choice).join('') +
+    (pony.length ? `<details ${expanded ? 'open' : ''}><summary>小马同好（${pony.length}）</summary>${pony.map(choice).join('')}</details>` : '') ||
+    '<p>未找到匹配的社群。</p>';
   $('#choices').scrollTop = 0;
   showPicks();
 }
@@ -264,6 +305,7 @@ function openJoin() {
   $('#submit').textContent = saved ? '保存修改' : '匿名提交';
   $('#consent').checked = false;
   $('#join-query').value = '';
+  $('#choices').replaceChildren();
   showFailure(saved?.pending ? '上次操作的结果尚未确认。你可以重新提交或撤回。' : '');
   showChoices();
   join.showModal();
@@ -345,8 +387,11 @@ async function start() {
   groups = await res.json();
   tags = sharedTopics(groups);
   $('#categories').innerHTML = `<button data-category="">${icon('grid')}全部社群<small>${groups.length}</small></button>` +
-    Object.entries(topics).map(([id,t]) => `<button data-category="${id}"><i class="dot" style="--tint:${t.color}"></i>
-      ${t.name}<small>${groups.filter(g => g.topic === id).length}</small></button>`).join('');
+    Object.entries(topics).map(([id,t]) => {
+      const category = `<button data-category="${id}"><i class="dot" style="--tint:${t.color}"></i>
+        ${t.name}<small>${groups.filter(g => g.topic === id).length}</small></button>`;
+      return id === 'pony' ? `<div class="fold-row">${category}<div id="pony-control"></div></div>` : category;
+    }).join('');
   $('#load-state').hidden = true;
   syncButton();
   drawView();

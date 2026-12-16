@@ -1,4 +1,4 @@
-import { topics, paths } from './icons.js';
+import { topics, paths } from './icons.js?v=hidden-count';
 
 const tau = Math.PI * 2;
 const colors = Object.fromEntries(Object.entries(topics).map(([id, topic]) => [id, topic.color]));
@@ -8,12 +8,12 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 // Keep the same landmarks on every visit. Full names are always used in details.
 const landmarks = new Map([
   ['同济国豪联谊会', '同济国豪联谊会'], ['同济AI大模型交流群', '同济 AI 大模型'], ['数学建模竞赛交流与组队群', '数学建模'],
-  ['The Bronymap Project', 'Bronymap'], ['Minecraft好望角城镇交流群', 'Minecraft'], ['Gunpowder Central', 'Gunpowder Central'],
+  ['Minecraft好望角城镇交流群', 'Minecraft'], ['Gunpowder Central', 'Gunpowder Central'],
   ['同济2060企划交流群', '同济2060'], ['Python交流群', 'Python'], ['XCPC集训营', 'XCPC 集训营'],
-  ['上海小马聚会群', '上海小马聚会'], ['五月风电台投稿与交流群', '五月风电台'], ['主义主义哲学研究中心', '哲学研究中心'],
+  ['五月风电台投稿与交流群', '五月风电台'], ['主义主义哲学研究中心', '哲学研究中心'],
   ['香港理工大学研学交换互助群', '香港理工研学'], ['Hachile Bot交流群', 'Hachile Bot'], ['OIer集训交流群', 'OIer 集训'],
-  ['The Ponylonia Project交流群', 'Ponylonia'], ['wplace交流群', 'wplace'], ['铜陵学生交流群', '铜陵学生群'],
-  ['同济大学25级骑车群', '同济骑行'], ['小马画画群', '小马画画群'], ['同济大学未来技术2班交流群', '未来技术班']
+  ['wplace交流群', 'wplace'], ['铜陵学生交流群', '铜陵学生群'],
+  ['同济大学25级骑车群', '同济骑行'], ['同济大学未来技术2班交流群', '未来技术班']
 ]);
 
 export function sharedTopics(groups) {
@@ -54,11 +54,10 @@ function arrange(groups, filter, width, height) {
     const [u, v] = tall ? upright[index] : [topic.x, topic.y];
     const x = filter ? cx : cx + (u - .5) * w;
     const y = filter ? cy : top + v * h;
-    const root = { id: key, name: topic.name, color: topic.color, symbol: key, r: (filter ? 30 : 21) * scale, x, y };
+    const root = { id: key, name: topic.name, staticLabel: key === 'hidden', color: topic.color, symbol: key, r: (filter ? 30 : 21) * scale, x, y };
     nodes.push(root);
     if (!filter) lines.push({ a: 'main', b: key });
     const batch = groups.filter(g => g.topic === key);
-    if (key === 'pony' && !filter) root.name += batch.length ? ' −' : ' ＋';
     const size = Math.min(1, .65 + batch.length / 70);
     const spreadX = filter ? w * .395 : w * (tall ? .206 : .165) * size;
     const spreadY = filter ? h * .418 : h * (tall ? .19 : .23) * size;
@@ -237,7 +236,7 @@ export function createMap(canvas, activate) {
         }
         const box = {x:bx,y:by,w,h,id:n.id};
         boxes.push(box);
-        labels.push(box);
+        if (!n.staticLabel) labels.push(box);
         ctx.globalAlpha = focus && !near ? .38 : 1;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
@@ -286,6 +285,7 @@ export function createMap(canvas, activate) {
   function locate(x, y) {
     let nearest = null, distance = Infinity;
     for (const n of nodes) {
+      if (n.staticLabel) continue;
       const d = Math.hypot(n.px-x,n.py-y);
       if (d < Math.max(12, n.pr+4) && d < distance) { nearest = n; distance = d; }
     }

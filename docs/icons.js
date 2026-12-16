@@ -24,7 +24,7 @@ export const paths = {
   tech: 'm8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16',
   study: 'M6.5 4h11v5c0 4-2 7-5.5 7S6.5 13 6.5 9zM6 6H2.5Q2 12 7 12m11-6h3.5Q22 12 17 12m-5 4v4m-4 1h8',
   games: 'M7 6h10c3 0 4 5 5 10 .5 3.8-2 4.8-4 2l-2-2H8l-2 2c-2 2.8-4.5 1.8-4-2C3 11 4 6 7 6zm0 3v4m-2-2h4m6 .8h.1m2.5-2h.1',
-  pony: 'M12 2.5 14.8 9l7 1-5.2 5 1.2 7-5.8-3.5L5.9 22 7 15l-5-5 7-1z',
+  hidden: 'M7 10V7a5 5 0 0 1 10 0v3M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2zM12 14v3',
   friends: 'M14 7.5a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0M3 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4.5q5 3 0 6m1 3.8q4 1 3.5 5.5'
 };
 
@@ -36,7 +36,7 @@ export const topics = {
   campus: { name: '校园生活', color: '#698fff', x: .31, y: .235 },
   tech: { name: '科技与 AI', color: '#36d9d0', x: .655, y: .205 },
   study: { name: '竞赛与学习', color: '#ffb852', x: .826, y: .51 },
-  pony: { name: '小马同好', color: '#fc79b5', x: .646, y: .776 },
+  hidden: { name: '已隐藏', color: '#8992ad', x: .646, y: .776 },
   games: { name: '游戏与创作', color: '#ac83ff', x: .327, y: .81 },
   friends: { name: '兴趣与交流', color: '#59dca4', x: .16, y: .535 }
 };

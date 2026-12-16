@@ -1,5 +1,5 @@
-import { icon, topics } from './icons.js';
-import { createMap, sharedTopics } from './graph.js';
+import { icon, topics } from './icons.js?v=hidden-count';
+import { createMap, sharedTopics } from './graph.js?v=hidden-count';
 
 const $ = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
@@ -13,7 +13,7 @@ const join = $('#join');
 const query = $('#query');
 const results = $('#results');
 let groups = [], tags = [], pairs = [];
-let ponyExpanded = false;
+const hiddenIds = new Set();
 let filter = '', view = 'graph', selected = null;
 let toastTimer;
 let lastRequest = 0;
@@ -46,21 +46,11 @@ function closeDetail() {
   map.select('');
   map.fit();
 }
-function displayed(g) {
-  return ponyExpanded || g.topic !== 'pony';
-}
 function visibleGroups() {
-  return groups.filter(g => displayed(g) && (!filter || g.topic === filter));
+  return filter ? groups.filter(g => g.topic === filter) : groups;
 }
-function foldButton(count) {
-  const action = ponyExpanded ? '收起' : '展开';
-  return `<button type="button" data-fold aria-expanded="${ponyExpanded}" aria-label="${action}小马同好（${count} 个社群）">
-    ${icon(ponyExpanded ? 'minus' : 'plus')}<span>${action}小马同好（${count}）</span></button>`;
-}
-function togglePony() {
-  ponyExpanded = !ponyExpanded;
-  if (filter === 'pony' || ponyExpanded) filter = '';
-  drawView();
+function hiddenNotice() {
+  return `<div class="hidden-count">${icon('hidden')}${topics.hidden.name}</div>`;
 }
 function updateEdges() {
   const subset = visibleGroups();
@@ -70,7 +60,7 @@ function updateEdges() {
   const count = map.update(showTags ? tags.filter(visible) : [], showPairs ? pairs.filter(visible) : [], $('#labels').checked);
   $('#topic-key').hidden = !showTags;
   $('#pair-key').hidden = !showPairs;
-  $('#stats').innerHTML = `<span><b>${subset.length}</b> 个社群</span><span><b>${filter ? 1 : Object.keys(topics).length}</b> 个分类</span>` +
+  $('#stats').innerHTML = `<span><b>${subset.length}</b> 个社群</span><span><b>${new Set(subset.map(g => g.topic)).size}</b> 个分类</span>` +
     (view === 'graph' ? `<span><b>${count}</b> 条连线</span>` : '');
 }
 function drawView() {
@@ -85,13 +75,10 @@ function drawView() {
   $('#plot').hidden = $('#map-tools').hidden = $('#settings').hidden = listView;
   $('#list').hidden = !listView;
   const subset = visibleGroups();
-  const ponyCount = groups.filter(g => g.topic === 'pony').length;
-  $('#pony-control').innerHTML = foldButton(ponyCount);
-  $('[data-category=""] small').textContent = groups.filter(displayed).length;
   map.setData(subset,filter);
   updateEdges();
   if (listView) {
-    $('#list').innerHTML = (filter && filter !== 'pony' ? '' : foldButton(ponyCount)) + `<div class="cards">${subset.map(g => `
+    $('#list').innerHTML = (filter ? '' : hiddenNotice()) + `<div class="cards">${subset.map(g => `
       <button class="card" data-group="${g.id}" style="--tint:${topics[g.topic].color}">
         <small>${dot(g)}${topics[g.topic].name}</small>
         <h3>${g.name}</h3><span>QQ群 ${g.qq}${icon('right')}</span>
@@ -100,24 +87,22 @@ function drawView() {
   }
 }
 function selectCategory(topic) {
-  if (topic === 'pony') ponyExpanded = true;
   filter = topic;
   drawView();
 }
 function activate(node) {
   if (!node) return closeDetail();
-  if (!filter && node.id === 'pony') return togglePony();
   if (node.symbol) return selectCategory(node.main || filter === node.id ? '' : node.id);
   openGroup(node.id);
 }
 function openGroup(id) {
-  const group = groups.find(g => g.id === id && displayed(g));
+  const group = groups.find(g => g.id === id);
   if (!group) return;
   if (filter && filter !== group.topic) selectCategory('');
   selected = group;
   closeSearch();
   const topic = topics[group.topic];
-  const others = groups.filter(g => g.id !== id && displayed(g)).map(g => {
+  const others = groups.filter(g => g.id !== id).map(g => {
     const edge = pairs.find(e => (e.a === id && e.b === g.id) || (e.b === id && e.a === g.id));
     return { ...g, count:edge?.count || 0, shared:group.tags.filter(t => g.tags.includes(t)) };
   }).filter(g => g.count || g.shared.length).sort((a,b) => b.count-a.count || b.shared.length-a.shared.length);
@@ -152,9 +137,7 @@ function search() {
   results.hidden = !term;
   if (!term) return;
   const found = groups.filter(g => match(g,term));
-  const folded = found.filter(g => !displayed(g)).length;
-  results.innerHTML = found.filter(displayed).map(g => `<button data-group="${g.id}">${dot(g)}${g.name}</button>`).join('') +
-    (folded ? foldButton(folded) : '') ||
+  results.innerHTML = found.map(g => `<button data-group="${g.id}">${dot(g)}${g.name}</button>`).join('') ||
     '<p>没有找到社群，试试其他名称或话题。</p>';
 }
 
@@ -176,21 +159,6 @@ $('#filters-toggle').onclick = () => {
   filters(!$('#filters').classList.contains('open'));
 };
 document.addEventListener('click', e => {
-  const fold = e.target.closest('[data-fold]');
-  if (fold) {
-    const fromSearch = results.contains(fold);
-    const term = query.value;
-    const container = fold.parentElement;
-    togglePony();
-    if (fromSearch) {
-      query.value = term;
-      query.focus();
-      search();
-    } else {
-      container.querySelector('[data-fold]')?.focus({ preventScroll:true });
-    }
-    return;
-  }
   if (!e.target.closest('.sidebar')) { filters(false); closeSearch(); }
   const button = e.target.closest('button');
   if (!button) return;
@@ -243,7 +211,7 @@ async function refresh() {
     if (!res.ok) throw new Error();
     const data = await res.json();
     if (request !== lastRequest) return;
-    pairs = data.edges;
+    pairs = data.edges.filter(edge => !hiddenIds.has(edge.a) && !hiddenIds.has(edge.b));
     $('#api-info').textContent = pairs.length ? `目前有 ${pairs.length} 对社群达到展示门槛。` : '目前还没有社群对达到展示门槛。';
   } catch {
     if (request !== lastRequest) return;
@@ -276,7 +244,8 @@ function showFailure(message) {
 function showPicks() {
   $('#picks').innerHTML = groups.filter(g => picks.has(g.id)).map(g =>
     `<button type="button" data-remove="${g.id}" aria-label="移除${g.name}">${g.name}${icon('close')}</button>`).join('');
-  $('#picked-count').textContent = `已选 ${picks.size} / 10`;
+  const hiddenPicks = [...picks].filter(id => hiddenIds.has(id)).length;
+  $('#picked-count').textContent = `已选 ${picks.size} / 10` + (hiddenPicks ? `（含 ${hiddenPicks} 个已隐藏）` : '');
   for (const input of all('#choices input')) {
     input.checked = picks.has(input.value);
     input.disabled = !input.checked && picks.size >= 10;
@@ -285,13 +254,9 @@ function showPicks() {
 }
 function showChoices() {
   const term = $('#join-query').value;
-  const expanded = $('#choices details')?.open ?? ponyExpanded;
-  const found = groups.filter(g => match(g,term));
-  const pony = found.filter(g => g.topic === 'pony');
-  const choice = g => `<label class="choice"><input type="checkbox" value="${g.id}">${dot(g)}${g.name}</label>`;
-  $('#choices').innerHTML = found.filter(g => g.topic !== 'pony').map(choice).join('') +
-    (pony.length ? `<details ${expanded ? 'open' : ''}><summary>小马同好（${pony.length}）</summary>${pony.map(choice).join('')}</details>` : '') ||
-    '<p>未找到匹配的社群。</p>';
+  const choices = groups.filter(g => match(g,term)).map(g =>
+    `<label class="choice"><input type="checkbox" value="${g.id}">${dot(g)}${g.name}</label>`).join('');
+  $('#choices').innerHTML = choices ? choices + (term.trim() ? '' : hiddenNotice()) : '<p>未找到匹配的社群。</p>';
   $('#choices').scrollTop = 0;
   showPicks();
 }
@@ -299,13 +264,13 @@ function openJoin() {
   if (saving || join.open || !groups.length) return;
   const saved = readRecord();
   editingToken = saved?.token;
-  picks = new Set((saved?.groups || []).filter(id => groups.some(g => g.id === id)));
+  // Preserve earlier selections when editing without revealing their group details.
+  picks = new Set((saved?.groups || []).filter(id => hiddenIds.has(id) || groups.some(g => g.id === id)));
   $('#join-title').textContent = saved ? '我的参与' : '加入图谱';
   $('#withdraw').hidden = !saved;
   $('#submit').textContent = saved ? '保存修改' : '匿名提交';
   $('#consent').checked = false;
   $('#join-query').value = '';
-  $('#choices').replaceChildren();
   showFailure(saved?.pending ? '上次操作的结果尚未确认。你可以重新提交或撤回。' : '');
   showChoices();
   join.showModal();
@@ -382,15 +347,21 @@ window.addEventListener('hashchange', () => {
 window.addEventListener('online', refresh);
 
 async function start() {
-  const res = await fetch('./groups.json');
+  const res = await fetch('./groups.json?v=hidden-count');
   if (!res.ok) throw new Error('Group catalogue could not be loaded');
-  groups = await res.json();
+  const catalogue = await res.json();
+  for (const group of catalogue) {
+    if (group.hidden || !Object.hasOwn(topics, group.topic)) hiddenIds.add(group.id);
+    else groups.push(group);
+  }
+  topics.hidden.name = `已隐藏 ${hiddenIds.size} 个社群`;
+  $('#map').setAttribute('aria-label', `互动社群关系图，${topics.hidden.name}。可用方向键平移、加减键缩放。使用社群列表按键盘浏览公开社群。`);
   tags = sharedTopics(groups);
   $('#categories').innerHTML = `<button data-category="">${icon('grid')}全部社群<small>${groups.length}</small></button>` +
     Object.entries(topics).map(([id,t]) => {
-      const category = `<button data-category="${id}"><i class="dot" style="--tint:${t.color}"></i>
+      if (id === 'hidden') return hiddenNotice();
+      return `<button data-category="${id}"><i class="dot" style="--tint:${t.color}"></i>
         ${t.name}<small>${groups.filter(g => g.topic === id).length}</small></button>`;
-      return id === 'pony' ? `<div class="fold-row">${category}<div id="pony-control"></div></div>` : category;
     }).join('');
   $('#load-state').hidden = true;
   syncButton();
